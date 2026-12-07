@@ -5,6 +5,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import modelo.Carta;
@@ -27,6 +30,7 @@ public class Sala implements PartidaListener {
     private final String nombre;
     private final int maxJugadores;
     private final RepositorioPerfiles repositorio;
+    private final ScheduledExecutorService planificador;
     private final Consumer<Sala> alCerrarse;
     private final Map<String, ManejadorCliente> jugadores = new LinkedHashMap<>();
 
@@ -37,10 +41,11 @@ public class Sala implements PartidaListener {
     private boolean cerrada;
 
     public Sala(String nombre, int maxJugadores, RepositorioPerfiles repositorio,
-                Consumer<Sala> alCerrarse, String anfitrion) {
+                ScheduledExecutorService planificador, Consumer<Sala> alCerrarse, String anfitrion) {
         this.nombre = nombre;
         this.maxJugadores = maxJugadores;
         this.repositorio = repositorio;
+        this.planificador = planificador;
         this.alCerrarse = alCerrarse;
         this.anfitrion = anfitrion;
     }
@@ -125,6 +130,10 @@ public class Sala implements PartidaListener {
         partidaActiva().pasar(jugador);
     }
 
+    public synchronized void decirUno(String jugador) throws UnoException {
+        partidaActiva().decirUno(jugador);
+    }
+
     public synchronized void enviarMano(String jugador) throws UnoException {
         enviarA(jugador, Protocolo.mensaje(Protocolo.MANO, Protocolo.unir(partidaActiva().getMano(jugador))));
     }
@@ -181,6 +190,30 @@ public class Sala implements PartidaListener {
     @Override
     public void turnoDe(String jugador) {
         broadcast(Protocolo.TURNO, jugador);
+    }
+
+    @Override
+    public void unoPendiente(String jugador, long episodio) {
+        broadcast(Protocolo.UNO_PENDIENTE, jugador, Partida.SEGUNDOS_PLAZO_UNO);
+        Partida actual = partida; // se captura para no castigar en una partida posterior de la misma sala
+        try {
+            planificador.schedule(() -> comprobarUno(actual, jugador, episodio),
+                    Partida.SEGUNDOS_PLAZO_UNO, TimeUnit.SECONDS);
+        } catch (RejectedExecutionException e) {
+            // el servidor se está deteniendo: no hace falta castigar
+        }
+    }
+
+    /** Se ejecuta en el hilo del planificador: toma el lock de la sala como cualquier otra acción. */
+    private synchronized void comprobarUno(Partida esperada, String jugador, long episodio) {
+        if (partida != null && partida == esperada) {
+            partida.penalizarUnoSiPendiente(jugador, episodio);
+        }
+    }
+
+    @Override
+    public void unoDicho(String jugador) {
+        broadcast(Protocolo.UNO_DICHO, jugador);
     }
 
     @Override

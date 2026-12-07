@@ -23,6 +23,7 @@ public final class Protocolo {
     public static final String CMD_MANO = "MANO";               // MANO
     public static final String CMD_CHAT = "CHAT";               // CHAT;texto
     public static final String CMD_PERFIL = "PERFIL";           // PERFIL
+    public static final String CMD_UNO = "UNO";                 // UNO (dentro del plazo tras quedarte con 1 carta)
     public static final String CMD_SALIR = "SALIR";             // SALIR
 
     // ----- Servidor -> Cliente -----
@@ -42,6 +43,8 @@ public final class Protocolo {
     public static final String ROBO = "ROBO";
     public static final String TURNO = "TURNO";
     public static final String PENALIZACION_UNO = "PENALIZACION_UNO";
+    public static final String UNO_PENDIENTE = "UNO_PENDIENTE"; // UNO_PENDIENTE;jugador;segundos
+    public static final String UNO_DICHO = "UNO_DICHO";
     public static final String FIN = "FIN";
     public static final String CHAT = "CHAT";
 
@@ -83,3 +86,4 @@ public final class Protocolo {
         return nombre != null && NOMBRE_VALIDO.matcher(nombre).matches();
     }
 }
+

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ScheduledExecutorService;
 
 import modelo.Partida;
 import modelo.UnoException;
@@ -15,9 +16,11 @@ import protocolo.Protocolo;
 public class GestorSalas {
     private final ConcurrentMap<String, Sala> salas = new ConcurrentHashMap<>();
     private final RepositorioPerfiles repositorio;
+    private final ScheduledExecutorService planificador;
 
-    public GestorSalas(RepositorioPerfiles repositorio) {
+    public GestorSalas(RepositorioPerfiles repositorio, ScheduledExecutorService planificador) {
         this.repositorio = repositorio;
+        this.planificador = planificador;
     }
 
     public Sala crearSala(String nombre, int maxJugadores, ManejadorCliente creador) throws UnoException {
@@ -28,7 +31,7 @@ public class GestorSalas {
             throw new UnoException("El máximo de jugadores debe estar entre "
                     + Partida.MIN_JUGADORES + " y " + Partida.MAX_JUGADORES);
         }
-        Sala sala = new Sala(nombre, maxJugadores, repositorio, this::eliminar, creador.getNombre());
+        Sala sala = new Sala(nombre, maxJugadores, repositorio, planificador, this::eliminar, creador.getNombre());
         if (salas.putIfAbsent(nombre, sala) != null) {
             throw new UnoException("Ya existe una sala con ese nombre");
         }

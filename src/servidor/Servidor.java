@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -26,6 +27,11 @@ public class Servidor {
     private final int puerto;
     private final RepositorioPerfiles repositorio;
     private final GestorSalas gestorSalas;
+    private final ScheduledExecutorService planificador = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "uno-planificador");
+        t.setDaemon(true);
+        return t;
+    });
     private final ConcurrentMap<String, ManejadorCliente> sesiones = new ConcurrentHashMap<>();
 
     private ExecutorService pool;
@@ -36,7 +42,7 @@ public class Servidor {
     public Servidor(int puerto, RepositorioPerfiles repositorio) {
         this.puerto = puerto;
         this.repositorio = repositorio;
-        this.gestorSalas = new GestorSalas(repositorio);
+        this.gestorSalas = new GestorSalas(repositorio, planificador);
     }
 
     /** Abre el puerto y arranca el hilo aceptador; vuelve inmediatamente. */
@@ -74,6 +80,7 @@ public class Servidor {
             pool.shutdownNow();
             Thread.currentThread().interrupt();
         }
+        planificador.shutdownNow();
         repositorio.cerrar();
         LOG.info("Servidor Uno detenido");
     }

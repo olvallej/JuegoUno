@@ -20,6 +20,13 @@ public interface PartidaListener {
 
     void turnoDe(String jugador);
 
+    /** El jugador se ha quedado con una carta y NO ha dicho UNO: empieza el plazo de gracia. */
+    void unoPendiente(String jugador, long episodio);
+
+    /** El jugador ha dicho UNO a tiempo. */
+    void unoDicho(String jugador);
+
+    /** Venció el plazo sin decir UNO: el jugador roba 2 cartas. */
     void penalizacionUno(String jugador);
 
     void partidaTerminada(String ganador);

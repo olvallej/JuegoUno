@@ -126,6 +126,7 @@ public final class ClienteConsola implements ClienteListener {
                 case "abandonar" -> cliente.abandonarSala();
                 case "iniciar" -> cliente.iniciarPartida();
                 case "jugar" -> jugar(a);
+                case "uno" -> cliente.decirUno();
                 case "robar" -> cliente.robar();
                 case "pasar" -> cliente.pasar();
                 case "mano" -> mostrarMano();
@@ -149,22 +150,15 @@ public final class ClienteConsola implements ClienteListener {
         Carta carta = mano.get(n - 1);
         Color color = null;
         boolean uno = false;
-        boolean sinUno = false;
         for (int i = 2; i < a.length; i++) {
             if (a[i].equalsIgnoreCase("uno")) {
                 uno = true;
-            } else if (a[i].equalsIgnoreCase("sinuno")) {
-                sinUno = true;
             } else {
                 color = resolverColor(a[i]);
             }
         }
         if (carta.valor().esComodin() && color == null) {
             throw new UnoException("Con un comodín indica el color: /jugar " + n + " rojo|amarillo|verde|azul");
-        }
-        if (mano.size() == 2 && !uno && !sinUno) {
-            throw new UnoException("Te quedarás con una carta: di UNO (/jugar " + n
-                    + " ... uno) o robarás 2 de castigo (añade 'sinuno' para aceptarlo)");
         }
         cliente.jugar(carta, color, uno);
     }
@@ -208,8 +202,9 @@ public final class ClienteConsola implements ClienteListener {
                   /crear <sala> <2-6>     crea una sala y entras en ella
                   /unir <sala>            te unes a una sala
                   /iniciar                empieza la partida (solo el anfitrión)
-                  /jugar <n> [color] [uno]  juega la carta nº n de tu mano
-                                          (color: solo con comodines; uno: al quedarte con 1 carta)
+                  /jugar <n> [color]      juega la carta nº n de tu mano (color: solo con comodines)
+                  /uno                    díselo al servidor en los 5 s siguientes a quedarte con
+                                          1 carta, o robarás 2 de castigo (también vale /jugar n uno)
                   /robar  /pasar          roba una carta / pasa tras robar
                   /mano  /mesa            muestra tu mano / el estado de la mesa
                   /perfil                 tus estadísticas
@@ -408,15 +403,29 @@ public final class ClienteConsola implements ClienteListener {
             imprimir("\n=== ¡ES TU TURNO! ===");
             mostrarMesa();
             mostrarMano();
-            imprimir("Usa /jugar <n> [color] [uno], /robar o /pasar.");
+            imprimir("Usa /jugar <n> [color], /robar o /pasar.");
         } else {
             imprimir("Turno de " + jugador + ".");
         }
     }
 
     @Override
+    public void alUnoPendiente(String jugador, int segundos) {
+        if (jugador.equals(cliente.getNombre())) {
+            imprimir(rojo("¡Te queda UNA carta! Escribe /uno en " + segundos + " segundos o robarás 2."));
+        } else {
+            imprimir(jugador + " se queda con una carta (tiene " + segundos + " s para decir UNO).");
+        }
+    }
+
+    @Override
+    public void alUnoDicho(String jugador) {
+        imprimir(jugador.equals(cliente.getNombre()) ? "¡Dices UNO!" : jugador + " dice: ¡UNO!");
+    }
+
+    @Override
     public void alPenalizarUno(String jugador) {
-        imprimir(jugador + " no dijo UNO: ¡roba 2 cartas de castigo!");
+        imprimir(jugador + " no dijo UNO a tiempo: ¡roba 2 cartas de castigo!");
     }
 
     @Override

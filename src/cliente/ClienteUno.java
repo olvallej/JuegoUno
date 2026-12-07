@@ -93,6 +93,9 @@ public class ClienteUno implements AutoCloseable {
 
     public void pasar() { enviar(Protocolo.CMD_PASAR); }
 
+    /** Dilo dentro del plazo (5 s) tras quedarte con una carta; si no, el servidor te penaliza con 2 cartas. */
+    public void decirUno() { enviar(Protocolo.CMD_UNO); }
+
     public void pedirMano() { enviar(Protocolo.CMD_MANO); }
 
     public void chat(String texto) { enviar(Protocolo.mensaje(Protocolo.CMD_CHAT, texto)); }
@@ -307,6 +310,8 @@ public class ClienteUno implements AutoCloseable {
                     }
                     listener.alCambiarTurno(campo(p, 1));
                 }
+                case Protocolo.UNO_PENDIENTE -> listener.alUnoPendiente(campo(p, 1), Integer.parseInt(campo(p, 2)));
+                case Protocolo.UNO_DICHO -> listener.alUnoDicho(campo(p, 1));
                 case Protocolo.PENALIZACION_UNO -> listener.alPenalizarUno(campo(p, 1));
                 case Protocolo.FIN -> {
                     synchronized (this) {

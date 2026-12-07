@@ -40,6 +40,10 @@ public interface ClienteListener {
 
     default void alCambiarTurno(String jugador) { }
 
+    default void alUnoPendiente(String jugador, int segundos) { }
+
+    default void alUnoDicho(String jugador) { }
+
     default void alPenalizarUno(String jugador) { }
 
     default void alTerminarPartida(String ganador) { }

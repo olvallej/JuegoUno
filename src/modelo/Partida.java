@@ -22,6 +22,7 @@ public class Partida {
     public static final int MIN_JUGADORES = 2;
     public static final int MAX_JUGADORES = 6;
     public static final int CARTAS_INICIALES = 7;
+    public static final int SEGUNDOS_PLAZO_UNO = 5;
 
     private final List<String> orden;
     private final Map<String, List<Carta>> manos = new HashMap<>();
@@ -35,6 +36,8 @@ public class Partida {
     private Color colorActual;
     private Carta ultimaCarta;
     private Carta cartaRobada; // distinta de null si el jugador en turno ya robó
+    private final Map<String, Long> unoPendiente = new HashMap<>(); // jugador -> episodio
+    private long contadorEpisodios;
 
     public Partida(List<String> jugadores, PartidaListener listener) {
         if (jugadores.size() < MIN_JUGADORES || jugadores.size() > MAX_JUGADORES) {
@@ -97,12 +100,18 @@ public class Partida {
 
         if (mano.isEmpty()) {
             terminada = true;
+            unoPendiente.clear();
             listener.partidaTerminada(jugador);
             return;
         }
-        if (mano.size() == 1 && !gritoUno) {
-            listener.penalizacionUno(jugador);
-            darCartas(jugador, 2);
+        if (mano.size() == 1) {
+            if (gritoUno) {
+                listener.unoDicho(jugador);
+            } else {
+                long episodio = ++contadorEpisodios;
+                unoPendiente.put(jugador, episodio);
+                listener.unoPendiente(jugador, episodio);
+            }
         }
         aplicarEfecto(carta);
     }
@@ -133,6 +142,35 @@ public class Partida {
         avanzar(1);
     }
 
+    /** El jugador dice UNO dentro del plazo. */
+    public synchronized void decirUno(String jugador) throws UnoException {
+        if (!iniciada || terminada) {
+            throw new UnoException("La partida no está en curso");
+        }
+        if (unoPendiente.remove(jugador) == null) {
+            throw new UnoException("No tienes que decir UNO ahora");
+        }
+        listener.unoDicho(jugador);
+    }
+
+    /**
+     * Lo invoca el temporizador al vencer el plazo. Penaliza solo si ese mismo episodio sigue
+     * pendiente y el jugador aún tiene exactamente una carta (si le han hecho robar, no hay castigo).
+     * No depende del turno actual.
+     */
+    public synchronized void penalizarUnoSiPendiente(String jugador, long episodio) {
+        Long actual = unoPendiente.get(jugador);
+        if (terminada || actual == null || actual.longValue() != episodio) {
+            return;
+        }
+        unoPendiente.remove(jugador);
+        List<Carta> mano = manos.get(jugador);
+        if (mano != null && mano.size() == 1) {
+            listener.penalizacionUno(jugador);
+            darCartas(jugador, 2);
+        }
+    }
+
     /** Un jugador abandona (o se desconecta) en mitad de la partida. */
     public synchronized void abandonar(String jugador) {
         int idx = orden.indexOf(jugador);
@@ -140,6 +178,7 @@ public class Partida {
             return;
         }
         boolean eraSuTurno = iniciada && idx == turno;
+        unoPendiente.remove(jugador);
         for (Carta c : manos.remove(jugador)) {
             mazo.devolverAlFondo(c);
         }
@@ -147,6 +186,7 @@ public class Partida {
 
         if (orden.size() < MIN_JUGADORES) {
             terminada = true;
+            unoPendiente.clear();
             if (orden.size() == 1) {
                 listener.partidaTerminada(orden.get(0));
             }

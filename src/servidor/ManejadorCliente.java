@@ -157,6 +157,7 @@ public class ManejadorCliente implements Runnable {
                 case Protocolo.CMD_ROBAR -> exigirSala().robar(nombre);
                 case Protocolo.CMD_PASAR -> exigirSala().pasar(nombre);
                 case Protocolo.CMD_MANO -> exigirSala().enviarMano(nombre);
+                case Protocolo.CMD_UNO -> exigirSala().decirUno(nombre);
                 case Protocolo.CMD_CHAT -> cmdChat(a);
                 case Protocolo.CMD_PERFIL -> cmdPerfil();
                 default -> throw new UnoException("Comando desconocido: " + a[0]);
